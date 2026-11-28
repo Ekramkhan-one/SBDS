@@ -15,33 +15,26 @@ import {
   Heart,
   MessageCircle,
   Lock,
-  MapPin,
   ArrowRight
 } from 'lucide-react';
 import PublicNavbar from '../components/PublicNavbar';
 import PublicFooter from '../components/PublicFooter';
 import { fetchDashboardStats } from '../api/donorApi';
-import { fetchEmergencyRequests } from '../api/emergencyApi';
 import { BLOOD_GROUPS, PESHAWAR_AREAS, BRT_STATIONS } from '../data/peshawarData';
 
 export default function HomePage() {
   const [stats, setStats] = useState(null);
-  const [urgentRequest, setUrgentRequest] = useState(null);
   const navigate = useNavigate();
 
   const [bloodGroup, setBloodGroup] = useState('');
   const [area, setArea] = useState('');
   const [brtStation, setBrtStation] = useState('');
 
+  // Only totals are loaded here (no personal data), because visitors are not logged in
   useEffect(() => {
     async function loadHomeData() {
       try {
-        const [statsData, emergencyData] = await Promise.all([
-          fetchDashboardStats(),
-          fetchEmergencyRequests({ urgency: 'Critical' })
-        ]);
-        setStats(statsData);
-        setUrgentRequest(emergencyData.requests[0] || null);
+        setStats(await fetchDashboardStats());
       } catch (err) {
         console.error('Failed to load homepage data:', err);
       }
@@ -89,6 +82,9 @@ export default function HomePage() {
                 <Users size={16} /> Become a Donor
               </Link>
             </div>
+            <p className="text-sm text-gray-500 mt-5">
+              Free to join. Log in or create an account to search donors and post emergency requests.
+            </p>
           </div>
 
           {/* Hero visual */}
@@ -171,56 +167,46 @@ export default function HomePage() {
           <div className="lg:col-span-4 grid grid-cols-2 md:grid-cols-4 gap-4">
             <StatBox
               icon={Users}
-              value={stats ? `${stats.totalDonors}+` : '...'}
+              value={stats ? String(stats.totalDonors) : '...'}
               label="Total Donors"
-              trend="Verified & Active"
+              trend="Registered donors"
             />
             <StatBox
               icon={Droplet}
-              value={stats ? `${stats.areasCovered}+` : '...'}
+              value={stats ? String(stats.areasCovered) : '...'}
               label="Areas Covered"
               trend="Across Peshawar"
             />
-            <StatBox icon={Bus} value="25+" label="BRT Stations" trend="Connected" />
+            <StatBox
+              icon={Bus}
+              value={String(BRT_STATIONS.length)}
+              label="BRT Stations"
+              trend="Zu Peshawar meetup points"
+            />
             <StatBox
               icon={ShieldCheck}
-              value={stats ? `${stats.verifiedDonors}+` : '...'}
+              value={stats ? String(stats.verifiedDonors) : '...'}
               label="Verified Donors"
               trend="CNIC Verified"
             />
           </div>
 
           <div className="lg:col-span-1">
-            {urgentRequest ? (
-              <div className="relative overflow-hidden bg-gradient-to-br from-brand-red to-brand-maroon text-white rounded-2xl p-5 h-full shadow-lift">
-                <div className="pointer-events-none absolute -top-10 -right-10 w-32 h-32 rounded-full bg-white/10" />
-                <div className="relative flex items-center justify-between mb-3">
-                  <p className="text-[11px] font-bold tracking-wider text-white/90">
-                    URGENT BLOOD NEEDED
-                  </p>
-                  <span className="flex items-center gap-1.5 bg-white/15 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">
-                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse-soft" />
-                    Emergency
-                  </span>
-                </div>
-                <p className="relative font-display text-4xl font-extrabold">
-                  {urgentRequest.requiredBloodGroup}
-                </p>
-                <p className="relative text-xs text-white/80 flex items-center gap-1 mt-1">
-                  <MapPin size={12} /> {urgentRequest.hospital}
-                </p>
-                <Link
-                  to="/emergency"
-                  className="relative flex items-center justify-center gap-1.5 bg-white text-brand-red text-xs font-semibold mt-4 py-2.5 rounded-xl hover:bg-brand-blush"
-                >
-                  View All Requests <ArrowRight size={13} />
-                </Link>
-              </div>
-            ) : (
-              <div className="bg-gray-50 border border-gray-100 rounded-2xl p-4 h-full flex items-center justify-center text-center">
-                <p className="text-xs text-gray-400">No critical requests right now.</p>
-              </div>
-            )}
+            <div className="relative overflow-hidden bg-gradient-to-br from-brand-red to-brand-maroon text-white rounded-2xl p-5 h-full shadow-lift">
+              <div className="pointer-events-none absolute -top-10 -right-10 w-32 h-32 rounded-full bg-white/10" />
+              <p className="relative text-[11px] font-bold tracking-wider text-white/90">
+                NEED BLOOD URGENTLY?
+              </p>
+              <p className="relative text-sm text-white/85 mt-2 leading-relaxed">
+                Log in to post an emergency request. Matching donors are alerted at once.
+              </p>
+              <Link
+                to="/login"
+                className="relative flex items-center justify-center gap-1.5 bg-white text-brand-red text-xs font-semibold mt-4 py-2.5 rounded-xl hover:bg-brand-blush"
+              >
+                Log in to Post <ArrowRight size={13} />
+              </Link>
+            </div>
           </div>
         </div>
       </div>
@@ -231,10 +217,10 @@ export default function HomePage() {
           <p className="eyebrow">Why Choose Us?</p>
           <div className="h-1 w-10 rounded-full bg-brand-red mt-3" />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-8">
-            <Feature icon={ShieldCheck} title="Verified Donors" desc="All donors are CNIC verified for safety." />
+            <Feature icon={ShieldCheck} title="Verified Donors" desc="Donors can earn a CNIC Verified badge, checked by an administrator." />
             <Feature icon={MessageCircle} title="Instant Communication" desc="Connect with donors instantly via WhatsApp." />
             <Feature icon={Bus} title="BRT Meetup Support" desc="Easy meetup at nearby BRT stations." />
-            <Feature icon={Lock} title="Secure & Reliable" desc="Your data is safe with us." />
+            <Feature icon={Lock} title="Secure & Reliable" desc="Your CNIC is never shown to other users." />
           </div>
         </div>
 

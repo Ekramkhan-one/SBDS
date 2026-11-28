@@ -6,7 +6,8 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { User, CreditCard, Mail, Phone, Droplet, MapPin, Bus, Lock, Eye, EyeOff, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { BLOOD_GROUPS, PESHAWAR_AREAS, BRT_STATIONS } from '../data/peshawarData';
+import { BLOOD_GROUPS, PESHAWAR_AREAS } from '../data/peshawarData';
+import { StationOptions } from '../components/StationSelect';
 import AuthBackdrop from '../components/AuthBackdrop';
 import AuthHeader from '../components/AuthHeader';
 import PublicNavbar from '../components/PublicNavbar';
@@ -160,12 +161,11 @@ export default function RegisterPage() {
               value={formData.preferredBrtStation}
               onChange={handleChange}
             >
-              <option value="">Select BRT Station (Preferred)</option>
-              {BRT_STATIONS.map((station) => (
-                <option key={station} value={station}>
-                  {station}
-                </option>
-              ))}
+              <StationOptions
+                value={formData.preferredBrtStation}
+                area={formData.area}
+                placeholder="Select BRT Station (Preferred)"
+              />
             </IconSelect>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

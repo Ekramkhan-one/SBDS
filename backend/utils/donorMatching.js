@@ -6,60 +6,21 @@
 //   2. Availability        - marked "Available" on their profile
 //   3. Eligibility         - not within the cooldown period after their last donation
 //
-// Matching donors are then ranked by a trust/relevance score (highest first):
-//   - CNIC verified ........ +40
-//   - Same area ............ +25
-//   - Exact blood group .... +20  (preferred over a merely compatible group)
-//   - Has donated before ... +15
+// Matching donors are then ranked by the score in matchingRules.js.
 
 const User = require('../models/User');
-
-// Which donor blood groups can give to each patient blood group (red cell compatibility)
-const COMPATIBLE_DONORS = {
-  'A+': ['A+', 'A-', 'O+', 'O-'],
-  'A-': ['A-', 'O-'],
-  'B+': ['B+', 'B-', 'O+', 'O-'],
-  'B-': ['B-', 'O-'],
-  'AB+': ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'],
-  'AB-': ['A-', 'B-', 'AB-', 'O-'],
-  'O+': ['O+', 'O-'],
-  'O-': ['O-']
-};
-
-// Minimum days between donations. Adjust to your local medical guidelines.
-const COOLDOWN_DAYS = parseInt(process.env.DONATION_COOLDOWN_DAYS, 10) || 90;
-
-// How many donors to notify at most per request
-const MAX_NOTIFIED = parseInt(process.env.MAX_NOTIFIED_DONORS, 10) || 30;
-
-// Used only when the request has no area of its own.
-// Verify these against the real hospital locations.
-const HOSPITAL_AREA = {
-  'Hayatabad Medical Complex (HMC)': 'Hayatabad',
-  'Rehman Medical Institute (RMI)': 'Hayatabad',
-  'Khyber Teaching Hospital (KTH)': 'University Road'
-};
-
-const scoreDonor = (donor, request, targetArea) => {
-  let score = 0;
-  if (donor.isVerified) score += 40;
-  if (targetArea && donor.area === targetArea) score += 25;
-  if (donor.bloodGroup === request.requiredBloodGroup) score += 20;
-  if (donor.lastDonationDate) score += 15;
-  return score;
-};
+const { eligibleClause, COOLDOWN_DAYS } = require('./eligibility');
+const { COMPATIBLE_DONORS, MAX_NOTIFIED, scoreDonor, resolveTargetArea } = require('./matchingRules');
 
 const findMatchingDonors = async (request) => {
   const compatibleGroups = COMPATIBLE_DONORS[request.requiredBloodGroup] || [];
   if (compatibleGroups.length === 0) return [];
 
-  const cooldownDate = new Date(Date.now() - COOLDOWN_DAYS * 24 * 60 * 60 * 1000);
-
   const filter = {
     role: 'donor',
     availabilityStatus: 'Available',
     bloodGroup: { $in: compatibleGroups },
-    $or: [{ lastDonationDate: null }, { lastDonationDate: { $lte: cooldownDate } }]
+    ...eligibleClause()
   };
 
   // Never notify the person who posted the request
@@ -69,7 +30,7 @@ const findMatchingDonors = async (request) => {
     'fullName email area bloodGroup isVerified lastDonationDate'
   );
 
-  const targetArea = request.area || HOSPITAL_AREA[request.hospital] || null;
+  const targetArea = resolveTargetArea(request);
 
   return donors
     .map((donor) => ({ donor, score: scoreDonor(donor, request, targetArea) }))

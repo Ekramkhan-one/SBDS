@@ -4,12 +4,17 @@
 
 const User = require('../models/User');
 const EmergencyRequest = require('../models/EmergencyRequest');
+const { expireStaleRequests } = require('../utils/expireRequests');
+const { checkEmail } = require('../utils/emailPolicy');
+const { validateMobile, validateCnic } = require('../utils/identityRules');
 
 // @desc    Get admin dashboard summary stats
 // @route   GET /api/admin/stats
 // @access  Private/Admin
 const getAdminStats = async (req, res) => {
   try {
+    await expireStaleRequests();
+
     const [
       totalUsers,
       totalDonors,
@@ -91,6 +96,8 @@ const unverifyDonor = async (req, res) => {
 // @access  Private/Admin
 const getAllEmergencyRequestsForAdmin = async (req, res) => {
   try {
+    await expireStaleRequests();
+
     const requests = await EmergencyRequest.find({})
       .populate('postedBy', 'fullName email')
       .sort({ createdAt: -1 });
@@ -122,6 +129,16 @@ const createDonorForAdmin = async (req, res) => {
 
     if (!fullName || !email || !password || !phoneNumber || !cnicNumber || !bloodGroup || !area) {
       return res.status(400).json({ message: 'Please fill in all required fields' });
+    }
+
+    // Same sanity checks as self-registration, so fake details cannot get in through the admin form either
+    const emailCheck = await checkEmail(email);
+    if (!emailCheck.ok) {
+      return res.status(400).json({ message: emailCheck.message });
+    }
+    const identityError = validateMobile(phoneNumber) || validateCnic(cnicNumber);
+    if (identityError) {
+      return res.status(400).json({ message: identityError });
     }
 
     const existingUser = await User.findOne({
@@ -189,7 +206,8 @@ const updateDonorForAdmin = async (req, res) => {
       area,
       preferredBrtStation,
       availabilityStatus,
-      isVerified
+      isVerified,
+      lastDonationDate
     } = req.body;
 
     // Same rationale as the self-service profile update: email and CNIC are
@@ -198,7 +216,14 @@ const updateDonorForAdmin = async (req, res) => {
     // one-off (e.g. directly noting it) rather than opening a routine edit
     // path that could be used to swap a verified identity after the fact.
     if (fullName) donor.fullName = fullName;
-    if (phoneNumber) donor.phoneNumber = phoneNumber;
+    if (phoneNumber) {
+      // Checked only when the number is being changed, so an older account can still be edited
+      if (phoneNumber !== donor.phoneNumber) {
+        const phoneError = validateMobile(phoneNumber);
+        if (phoneError) return res.status(400).json({ message: phoneError });
+      }
+      donor.phoneNumber = phoneNumber;
+    }
     if (bloodGroup) donor.bloodGroup = bloodGroup;
     if (area) donor.area = area;
     if ('preferredBrtStation' in req.body) {
@@ -206,6 +231,14 @@ const updateDonorForAdmin = async (req, res) => {
     }
     if (availabilityStatus) donor.availabilityStatus = availabilityStatus;
     if (typeof isVerified === 'boolean') donor.isVerified = isVerified;
+    // An admin can correct a donor's last donation date (null/empty clears it)
+    if ('lastDonationDate' in req.body) {
+      const parsed = lastDonationDate ? new Date(lastDonationDate) : null;
+      if (parsed && (Number.isNaN(parsed.getTime()) || parsed.getTime() > Date.now() + 60 * 1000)) {
+        return res.status(400).json({ message: 'Please provide a valid donation date that is not in the future' });
+      }
+      donor.lastDonationDate = parsed;
+    }
 
     await donor.save();
 
@@ -262,6 +295,8 @@ const deleteDonorForAdmin = async (req, res) => {
 // @access  Private/Admin
 const getReportsData = async (req, res) => {
   try {
+    await expireStaleRequests();
+
     const [bloodGroupBreakdown, areaBreakdown, requestsByUrgency, requestsByStatus, donorRoleSplit] =
       await Promise.all([
         // How many donors per blood group - helps spot which groups are scarce

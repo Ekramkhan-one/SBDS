@@ -7,28 +7,50 @@
 
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 const dotenv = require('dotenv');
 const connectDB = require('./config/db');
 
 // Load environment variables from .env before anything else touches process.env
 dotenv.config();
 
+const { apiLimiter } = require('./middleware/rateLimiters');
+
 const app = express();
+
+// Vercel (and most hosts) put one proxy in front of the app. Trusting it lets
+// the rate limiter see each visitor's real IP instead of the proxy's.
+app.set('trust proxy', 1);
 
 // --- Global Middleware ---
 
-// Allow requests only from the configured frontend URL in production;
-// falls back to allowing all origins in development for convenience.
-// A trailing slash is stripped because browsers send the Origin header without one.
-const clientUrl = (process.env.CLIENT_URL || '').replace(/\/+$/, '');
+// Standard security headers (disables X-Powered-By, adds nosniff, etc.).
+// cross-origin is required because the React app is served from another origin.
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+
+// In production only the configured frontend may call the API from a browser.
+// CLIENT_URL can hold several comma-separated addresses; trailing slashes are
+// stripped because browsers send the Origin header without one.
+// In development all origins are allowed for convenience.
+const allowedOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((url) => url.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
 
 app.use(
   cors({
-    origin: process.env.NODE_ENV === 'production' ? clientUrl : '*'
+    origin:
+      process.env.NODE_ENV === 'production'
+        ? (origin, callback) => callback(null, !origin || allowedOrigins.includes(origin))
+        : '*'
   })
 );
 
-app.use(express.json()); // parse JSON request bodies
+app.use(express.json({ limit: '10kb' })); // parse JSON request bodies (small: no uploads here)
+
+// Overall request ceiling for the whole API (stricter limits sit on specific
+// routes). It runs before the database step so floods are rejected cheaply.
+app.use('/api', apiLimiter);
 
 // Make sure MongoDB is connected before handling any request.
 // The connection is cached, so this is only slow on the first request
@@ -64,6 +86,13 @@ app.use((req, res) => {
 // --- Global error handler (catches anything thrown/passed to next()) ---
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
+  // Oversized or malformed JSON bodies are the client's mistake, not a server fault
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ message: 'Request is too large' });
+  }
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ message: 'Invalid JSON in request body' });
+  }
   console.error('Unhandled error:', err.stack);
   res.status(500).json({ message: 'Something went wrong on the server' });
 });

@@ -11,6 +11,7 @@ import QuickActionCard from '../components/QuickActionCard';
 import { fetchDashboardStats, fetchRecentDonors } from '../api/donorApi';
 import { fetchEmergencyRequests } from '../api/emergencyApi';
 import { buildWhatsAppLink } from '../utils/whatsapp';
+import { BRT_STATIONS } from '../data/peshawarData';
 
 const PIE_COLORS = ['#16A34A', '#D97706'];
 
@@ -57,18 +58,18 @@ export default function UserDashboardView() {
             <h1 className="text-2xl font-bold text-brand-dark">Save Lives, Donate Blood</h1>
             <p className="text-brand-red font-semibold mt-0.5">Be a Hero in Someone's Life</p>
             <p className="text-sm text-gray-500 mt-2 max-w-sm">
-              A simple act of kindness can save a life. Join thousands of verified donors in
-              Peshawar.
+              A simple act of kindness can save a life. Join the growing community of blood
+              donors in Peshawar.
             </p>
             <div className="flex gap-3 mt-4">
               <Link
-                to="/register"
+                to="/profile"
                 className="bg-brand-red hover:bg-brand-red-dark text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors flex items-center gap-1.5"
               >
                 <Droplet size={15} /> Donate Blood
               </Link>
               <Link
-                to="/donors"
+                to="/how-it-works"
                 className="border border-gray-300 bg-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors"
               >
                 Learn More
@@ -83,13 +84,13 @@ export default function UserDashboardView() {
           <StatCard
             icon={Users}
             iconColor="bg-red-50 text-brand-red"
-            value={loading ? '...' : `${stats?.totalDonors ?? 0}+`}
+            value={loading ? '...' : String(stats?.totalDonors ?? 0)}
             label="Total Donors"
           />
           <StatCard
             icon={Droplet}
             iconColor="bg-red-50 text-brand-red"
-            value={loading ? '...' : `${stats?.areasCovered ?? 0}+`}
+            value={loading ? '...' : String(stats?.areasCovered ?? 0)}
             label="Areas Covered"
             trend="Peshawar"
             trendColor="text-status-available"
@@ -97,15 +98,15 @@ export default function UserDashboardView() {
           <StatCard
             icon={Bus}
             iconColor="bg-red-50 text-brand-red"
-            value="25+"
+            value={String(BRT_STATIONS.length)}
             label="BRT Stations"
-            trend="Connected"
+            trend="Zu Peshawar"
             trendColor="text-status-available"
           />
           <StatCard
             icon={ShieldCheck}
             iconColor="bg-red-50 text-brand-red"
-            value={loading ? '...' : `${stats?.verifiedDonors ?? 0}+`}
+            value={loading ? '...' : String(stats?.verifiedDonors ?? 0)}
             label="Verified Donors"
             trend="CNIC Verified"
             trendColor="text-status-available"
@@ -115,14 +116,14 @@ export default function UserDashboardView() {
         {/* Quick actions */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <QuickActionCard
-            icon={Users}
+            icon={CheckCircle2}
             iconBg="bg-red-50"
             iconColor="text-brand-red"
-            title="Donor Management"
-            description="Add, update and manage donor information"
-            linkText="Manage Donors"
+            title="My Profile"
+            description="Update your details and record your donations"
+            linkText="Open Profile"
             linkColor="text-brand-red"
-            to="/donor-management"
+            to="/profile"
           />
           <QuickActionCard
             icon={Search}
@@ -160,7 +161,7 @@ export default function UserDashboardView() {
         <div className="bg-white border border-gray-200 rounded-xl p-5">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-semibold text-brand-dark">Recent Donors</h2>
-            <Link to="/donor-management" className="text-xs text-brand-red font-medium hover:underline">
+            <Link to="/donors" className="text-xs text-brand-red font-medium hover:underline">
               View All
             </Link>
           </div>
@@ -312,7 +313,7 @@ export default function UserDashboardView() {
         <div className="bg-green-50 border border-green-100 rounded-xl p-4 flex items-center justify-between">
           <div>
             <p className="text-sm font-semibold text-status-available">
-              {stats?.verifiedDonors ?? 0}+ Donors
+              {stats?.verifiedDonors ?? 0} Donors
             </p>
             <p className="text-xs text-gray-500 mt-0.5">are CNIC Verified</p>
             <p className="text-xs text-gray-400 mt-1">Help build a trusted community</p>

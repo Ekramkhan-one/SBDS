@@ -40,14 +40,18 @@ export default function EmergencyRequestsPage() {
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   const loadRequests = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const data = await fetchEmergencyRequests();
       setRequests(data.requests);
     } catch (err) {
       console.error('Failed to load emergency requests:', err);
+      setLoadError('Could not load emergency requests. Please refresh the page.');
     } finally {
       setLoading(false);
     }
@@ -72,11 +76,18 @@ export default function EmergencyRequestsPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setSuccess('');
     setIsSubmitting(true);
 
     try {
-      await createEmergencyRequest(formData);
+      const result = await createEmergencyRequest(formData);
       setFormData({ ...initialFormState, contactInfo: user?.phoneNumber || '' });
+      const notified = typeof result?.notifiedDonors === 'number' ? result.notifiedDonors : null;
+      setSuccess(
+        notified > 0
+          ? `Your request has been posted and ${notified} matching donor${notified > 1 ? 's were' : ' was'} alerted.`
+          : 'Your request has been posted on the emergency board.'
+      );
       await loadRequests();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to post request. Please try again.');
@@ -100,6 +111,11 @@ export default function EmergencyRequestsPage() {
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-2.5 rounded-lg mb-4">
               {error}
+            </div>
+          )}
+          {success && (
+            <div className="bg-green-50 border border-green-200 text-status-available text-sm px-4 py-2.5 rounded-lg mb-4">
+              {success}
             </div>
           )}
 
@@ -145,6 +161,7 @@ export default function EmergencyRequestsPage() {
                   value={formData.unitsNeeded}
                   onChange={handleChange}
                   min={1}
+                  max={20}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-red"
                 />
               </div>
@@ -222,6 +239,7 @@ export default function EmergencyRequestsPage() {
                   name="requiredBy"
                   value={formData.requiredBy}
                   onChange={handleChange}
+                  min={new Date().toISOString().split('T')[0]}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-red"
                 />
               </div>
@@ -240,6 +258,9 @@ export default function EmergencyRequestsPage() {
                 className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-red"
                 placeholder="03XXXXXXXXX"
               />
+              <p className="text-[11px] text-gray-400 mt-1">
+                This number is shown to logged-in users on the board so that donors can reach you.
+              </p>
             </div>
 
             <div>
@@ -272,6 +293,8 @@ export default function EmergencyRequestsPage() {
 
           {loading ? (
             <p className="text-sm text-gray-400 text-center py-10">Loading...</p>
+          ) : loadError ? (
+            <p className="text-sm text-red-600 text-center py-10">{loadError}</p>
           ) : requests.length === 0 ? (
             <p className="text-sm text-gray-400 text-center py-10">
               No active emergency requests right now.

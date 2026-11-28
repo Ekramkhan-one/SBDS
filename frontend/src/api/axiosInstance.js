@@ -22,4 +22,22 @@ axiosInstance.interceptors.request.use((config) => {
   return config;
 });
 
+// If the backend says the login is no longer valid (expired token, deleted
+// account, or the password was changed on another device), clear the stored
+// session and send the user to the login page instead of leaving them on a
+// page full of failing requests. Only TOKEN_INVALID triggers this; other 401s
+// (for example "current password is incorrect") are left for the page to show.
+axiosInstance.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401 && error.response?.data?.code === 'TOKEN_INVALID') {
+      localStorage.removeItem('sbds_user');
+      if (!window.location.pathname.startsWith('/login')) {
+        window.location.assign('/login');
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
 export default axiosInstance;

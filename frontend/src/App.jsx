@@ -15,6 +15,7 @@ import AdminRoute from './components/AdminRoute';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 import DashboardPage from './pages/DashboardPage';
 import HomePage from './pages/HomePage';
 import AboutPage from './pages/AboutPage';
@@ -28,7 +29,10 @@ import CommunicationPage from './pages/CommunicationPage';
 import ReportsPage from './pages/ReportsPage';
 import SettingsPage from './pages/SettingsPage';
 import HelpSupportPage from './pages/HelpSupportPage';
-import PlaceholderPage from './pages/PlaceholderPage';
+import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
+import TermsPage from './pages/TermsPage';
+import HowItWorksPage from './pages/HowItWorksPage';
+import NotFoundPage from './pages/NotFoundPage';
 
 function App() {
   return (
@@ -40,6 +44,19 @@ function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+      <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+      <Route path="/terms" element={<TermsPage />} />
+      <Route path="/how-it-works" element={<HowItWorksPage />} />
+
+      <Route
+        path="/emergency"
+        element={
+          <ProtectedRoute>
+            <EmergencyRequestsPage />
+          </ProtectedRoute>
+        }
+      />
 
       {/* Everything below requires login - ProtectedRoute redirects to /login otherwise */}
       <Route
@@ -63,14 +80,6 @@ function App() {
         element={
           <ProtectedRoute>
             <SearchDonorsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/emergency"
-        element={
-          <ProtectedRoute>
-            <EmergencyRequestsPage />
           </ProtectedRoute>
         }
       />
@@ -133,10 +142,8 @@ function App() {
         }
       />
 
-      {/* Remaining footer placeholder pages */}
-      <Route path="/privacy-policy" element={<PlaceholderPage title="Privacy Policy" />} />
-      <Route path="/terms" element={<PlaceholderPage title="Terms & Conditions" />} />
-      <Route path="/how-it-works" element={<PlaceholderPage title="How It Works" />} />
+      {/* Any other address */}
+      <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </PageTransition>
   );

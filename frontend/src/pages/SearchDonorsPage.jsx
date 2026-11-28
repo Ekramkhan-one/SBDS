@@ -8,9 +8,13 @@ import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search, RotateCcw, MessageCircle, ShieldCheck, MapPin, Bus } from 'lucide-react';
 import DashboardLayout from '../components/DashboardLayout';
+import StationSelect from '../components/StationSelect';
+import Pagination from '../components/Pagination';
 import { fetchDonors } from '../api/donorApi';
 import { buildWhatsAppLink } from '../utils/whatsapp';
-import { BLOOD_GROUPS, PESHAWAR_AREAS, BRT_STATIONS } from '../data/peshawarData';
+import { addRecentContact } from '../utils/recentContacts';
+import { useAuth } from '../context/AuthContext';
+import { BLOOD_GROUPS, PESHAWAR_AREAS } from '../data/peshawarData';
 
 export default function SearchDonorsPage() {
   const [searchParams] = useSearchParams();
@@ -22,15 +26,26 @@ export default function SearchDonorsPage() {
   const [donors, setDonors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [hasSearched, setHasSearched] = useState(false);
+  const [error, setError] = useState('');
+  // The filters of the last search, so Previous/Next page through THAT search
+  // even if the person has since edited the form without pressing Search
+  const [applied, setApplied] = useState({});
+  const [pageInfo, setPageInfo] = useState({ page: 1, pages: 1, total: 0 });
+  const { user } = useAuth();
 
-  const runSearch = useCallback(async (filters) => {
+  const runSearch = useCallback(async (filters, page = 1) => {
     setLoading(true);
+    setError('');
     try {
-      const data = await fetchDonors(filters);
+      const data = await fetchDonors({ ...filters, page });
       setDonors(data.donors);
+      setApplied(filters);
+      setPageInfo({ page: data.page || 1, pages: data.pages || 1, total: data.total ?? data.donors.length });
     } catch (err) {
       console.error('Donor search failed:', err);
       setDonors([]);
+      setPageInfo({ page: 1, pages: 1, total: 0 });
+      setError('The search could not be completed. Please check your connection and try again.');
     } finally {
       setLoading(false);
       setHasSearched(true);
@@ -60,6 +75,11 @@ export default function SearchDonorsPage() {
     setArea('');
     setBrtStation('');
     runSearch({});
+  };
+
+  const handlePageChange = (page) => {
+    runSearch(applied, page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -111,18 +131,14 @@ export default function SearchDonorsPage() {
               ))}
             </select>
 
-            <select
+            <StationSelect
+              name="brtStation"
               value={brtStation}
               onChange={(e) => setBrtStation(e.target.value)}
+              area={area}
+              placeholder="BRT Station"
               className="field"
-            >
-              <option value="">BRT Station</option>
-              {BRT_STATIONS.map((station) => (
-                <option key={station} value={station}>
-                  {station}
-                </option>
-              ))}
-            </select>
+            />
 
             <div className="flex gap-2">
               <button type="submit" className="btn-primary flex-1 !py-2.5">
@@ -141,15 +157,19 @@ export default function SearchDonorsPage() {
         </form>
 
         {/* Result count */}
-        {hasSearched && !loading && (
+        {hasSearched && !loading && !error && (
           <div className="bg-brand-blush text-brand-red text-sm font-medium px-4 py-2 rounded-lg inline-block">
-            {donors.length} donor{donors.length !== 1 ? 's' : ''} found
+            {pageInfo.total} donor{pageInfo.total !== 1 ? 's' : ''} found
           </div>
         )}
 
         {/* Results grid */}
         {loading ? (
           <p className="text-center text-gray-400 py-10">Searching...</p>
+        ) : error ? (
+          <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-2xl p-6 text-center">
+            {error}
+          </div>
         ) : donors.length === 0 ? (
           <div className="bg-white border border-gray-100 shadow-soft rounded-2xl p-10 text-center text-gray-400">
             No donors match these filters yet. Try broadening your search.
@@ -195,6 +215,7 @@ export default function SearchDonorsPage() {
                   href={buildWhatsAppLink(donor.phoneNumber, donor.fullName)}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => addRecentContact(user?._id, donor)}
                   className="mt-3 w-full flex items-center justify-center gap-1.5 bg-status-available hover:opacity-90 text-white text-xs font-medium py-2 rounded-lg"
                 >
                   <MessageCircle size={14} /> WhatsApp
@@ -202,6 +223,15 @@ export default function SearchDonorsPage() {
               </div>
             ))}
           </div>
+        )}
+
+        {!loading && !error && (
+          <Pagination
+            page={pageInfo.page}
+            pages={pageInfo.pages}
+            total={pageInfo.total}
+            onPageChange={handlePageChange}
+          />
         )}
       </div>
     </DashboardLayout>

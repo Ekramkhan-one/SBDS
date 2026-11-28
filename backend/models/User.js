@@ -5,45 +5,14 @@
 
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const { PESHAWAR_AREAS, BRT_STATIONS, LEGACY_BRT_STATIONS } = require('../data/peshawarPlaces');
 
 // Peshawar-specific blood groups - kept here for reference,
 // actual dropdown values enforced via enum below
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
-// Peshawar areas - used for donor search/filtering
-// NOTE: This list is duplicated in Phase 3 (Peshawar datasets) for frontend dropdowns.
-// Keep both lists in sync if you add/remove areas.
-const PESHAWAR_AREAS = [
-  'Hayatabad',
-  'University Road',
-  'Saddar',
-  'Gulberg',
-  'Tehkal',
-  'Chamkani',
-  'Warsak Road',
-  'Pajjagi Road',
-  'Faqirabad',
-  'Board Bazaar',
-  'Regi Model Town',
-  'Charsadda Road',
-  'Ring Road',
-  'Danishabad',
-  'Karkhano Market'
-];
-
-// Zu Peshawar BRT stations - used to designate a mutually convenient meetup point
-// between donor and recipient, per the project's localized Peshawar features.
-const BRT_STATIONS = [
-  'Chamkani',
-  'Karkhano Market',
-  'Tehkal',
-  'University of Peshawar',
-  'Malik Saad Shaheed',
-  'Bacha Khan Chowk',
-  'Firdous',
-  'Board Bazaar',
-  'Hayatabad'
-];
+// The localities and Zu Peshawar (BRT) stations live in data/peshawarPlaces.js,
+// together with the link between each station and its locality.
 
 const userSchema = new mongoose.Schema(
   {
@@ -102,8 +71,9 @@ const userSchema = new mongoose.Schema(
     preferredBrtStation: {
       // Optional meetup point - not every donor may be near a BRT corridor,
       // so this stays optional rather than required like area/bloodGroup.
+      // Older accounts may still hold a legacy value, which stays valid.
       type: String,
-      enum: BRT_STATIONS,
+      enum: [...BRT_STATIONS, ...LEGACY_BRT_STATIONS],
       default: null
     },
     availabilityStatus: {
@@ -126,6 +96,23 @@ const userSchema = new mongoose.Schema(
       // Optional - helps recipients see how "fresh" a donor is
       type: Date,
       default: null
+    },
+    // --- Password reset (only set while a reset link is active) ---
+    // The raw token is emailed to the user; only its SHA-256 hash is stored,
+    // so a database leak cannot be used to reset anyone's password.
+    passwordResetToken: {
+      type: String,
+      select: false
+    },
+    passwordResetExpires: {
+      type: Date,
+      select: false
+    },
+    // Set whenever an existing user's password changes (change or reset).
+    // Login tokens issued before this moment are rejected by the auth middleware.
+    passwordChangedAt: {
+      type: Date,
+      select: false
     }
   },
   {
@@ -143,6 +130,11 @@ userSchema.pre('save', async function (next) {
   }
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
+  // Record the change (not for a brand-new account). Backdated by one second so
+  // a token issued in the same second as the change is not wrongly rejected.
+  if (!this.isNew) {
+    this.passwordChangedAt = new Date(Date.now() - 1000);
+  }
   next();
 });
 

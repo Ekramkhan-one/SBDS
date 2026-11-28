@@ -22,14 +22,16 @@ const getTransporter = () => {
 };
 
 // Returns true if sent, false if skipped or failed. Never throws.
-const sendEmail = async ({ to, subject, text }) => {
+const sendEmail = async ({ to, subject, text, html }) => {
   if (!isEmailConfigured()) return false;
   try {
     await getTransporter().sendMail({
       from: process.env.EMAIL_FROM || process.env.SMTP_USER,
       to,
       subject,
-      text
+      text,
+      // html is optional; clients that cannot show it fall back to the text part
+      ...(html ? { html } : {})
     });
     return true;
   } catch (error) {

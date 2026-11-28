@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Search, MessageCircle, Bell, ChevronDown, Menu, Droplet } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import {
   getNotifications,
   markNotificationRead,
@@ -125,10 +125,8 @@ export default function Topbar({ onMenuClick = () => {} }) {
       </form>
 
       <div className="flex items-center gap-1 sm:gap-3 shrink-0">
-        <a
-          href="https://wa.me/"
-          target="_blank"
-          rel="noopener noreferrer"
+        <Link
+          to="/communication"
           className="hidden md:flex items-center gap-2 border border-gray-200 rounded-lg px-3 py-1.5 hover:bg-gray-50 transition-colors"
         >
           <MessageCircle size={16} className="text-status-available" />
@@ -136,7 +134,7 @@ export default function Topbar({ onMenuClick = () => {} }) {
             <p className="font-medium text-gray-800">Quick Contact</p>
             <p className="text-gray-400">via WhatsApp</p>
           </div>
-        </a>
+        </Link>
 
         {/* Notification bell */}
         <div className="relative">

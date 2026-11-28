@@ -2,13 +2,18 @@
 // Account settings: change password (functional), plus account info summary.
 
 import { useState } from 'react';
-import { Lock, Eye, EyeOff, LogOut } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Lock, Eye, EyeOff, LogOut, Trash2 } from 'lucide-react';
 import DashboardLayout from '../components/DashboardLayout';
 import { useAuth } from '../context/AuthContext';
-import { changeMyPassword } from '../api/authApi';
+import { changeMyPassword, deleteMyAccount } from '../api/authApi';
 
 export default function SettingsPage() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
+  const navigate = useNavigate();
+  const [deletePassword, setDeletePassword] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
@@ -27,8 +32,14 @@ export default function SettingsPage() {
 
     setIsSaving(true);
     try {
-      await changeMyPassword(currentPassword, newPassword);
-      setStatusMsg({ type: 'success', text: 'Password changed successfully.' });
+      const result = await changeMyPassword(currentPassword, newPassword);
+      // Changing the password logs out every older session. Store the fresh token
+      // that comes back so THIS device stays logged in.
+      if (result?.token) updateUser({ token: result.token });
+      setStatusMsg({
+        type: 'success',
+        text: 'Password changed successfully. You have been logged out of your other devices.'
+      });
       setCurrentPassword('');
       setNewPassword('');
       setConfirmNewPassword('');
@@ -39,6 +50,26 @@ export default function SettingsPage() {
       });
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleDeleteAccount = async (e) => {
+    e.preventDefault();
+    setDeleteError('');
+
+    const confirmed = window.confirm(
+      'Delete your account permanently? Your profile and alerts will be removed. This cannot be undone.'
+    );
+    if (!confirmed) return;
+
+    setIsDeleting(true);
+    try {
+      await deleteMyAccount(deletePassword);
+      logout();
+      navigate('/');
+    } catch (err) {
+      setDeleteError(err.response?.data?.message || 'Could not delete the account. Please try again.');
+      setIsDeleting(false);
     }
   };
 
@@ -129,7 +160,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Session */}
-        <div className="bg-white border border-gray-200 rounded-xl p-5">
+        <div className="bg-white border border-gray-200 rounded-xl p-5 mb-5">
           <h2 className="font-semibold text-brand-dark mb-3">Session</h2>
           <button
             onClick={logout}
@@ -137,6 +168,46 @@ export default function SettingsPage() {
           >
             <LogOut size={15} /> Log Out
           </button>
+        </div>
+
+        {/* Delete account */}
+        <div className="bg-white border border-red-200 rounded-xl p-5">
+          <h2 className="font-semibold text-red-700 mb-1 flex items-center gap-2">
+            <Trash2 size={16} /> Delete Account
+          </h2>
+          {user?.isAdmin ? (
+            <p className="text-sm text-gray-500">
+              Administrator accounts cannot be deleted from the app. This must be done on the server.
+            </p>
+          ) : (
+            <>
+              <p className="text-xs text-gray-500 mb-4">
+                This permanently removes your profile and alerts. Emergency requests you posted stay on
+                the board until they expire, but are no longer linked to you.
+              </p>
+              {deleteError && (
+                <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-2.5 rounded-lg mb-4">
+                  {deleteError}
+                </div>
+              )}
+              <form onSubmit={handleDeleteAccount} className="space-y-3">
+                <PasswordField
+                  label="Enter your password to confirm"
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  show={false}
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={isDeleting || !deletePassword}
+                  className="bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition-colors"
+                >
+                  {isDeleting ? 'Deleting...' : 'Delete My Account'}
+                </button>
+              </form>
+            </>
+          )}
         </div>
       </div>
     </DashboardLayout>

@@ -5,15 +5,20 @@
 
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { wasIssuedBeforePasswordChange } = require('../utils/tokenFreshness');
 
 const optionalAuth = async (req, res, next) => {
-  let token;
+  const header = req.headers.authorization;
 
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+  if (header && header.startsWith('Bearer')) {
     try {
-      token = req.headers.authorization.split(' ')[1];
+      const token = header.split(' ')[1];
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      req.user = await User.findById(decoded.id).select('-password');
+      const user = await User.findById(decoded.id).select('-password +passwordChangedAt');
+
+      // A token from before a password change is treated as no token at all
+      req.user =
+        user && !wasIssuedBeforePasswordChange(decoded.iat, user.passwordChangedAt) ? user : null;
     } catch (error) {
       // Silently ignore invalid/expired tokens here - just proceed as anonymous
       req.user = null;

@@ -8,6 +8,7 @@ import { MapPin, Phone, Mail, MessageCircle, Clock, Send, Droplet } from 'lucide
 import PublicNavbar from '../components/PublicNavbar';
 import PublicFooter from '../components/PublicFooter';
 import { submitContactMessage } from '../api/contactApi';
+import { SITE } from '../data/siteInfo';
 
 const initialFormState = { name: '', email: '', subject: '', message: '' };
 
@@ -53,15 +54,22 @@ export default function ContactPage() {
             </p>
 
             <div className="space-y-5">
+              <ContactDetail icon={MapPin} label="Our Location" value={SITE.location} />
+              {/* Phone, email and WhatsApp appear only when real values are set in frontend/.env */}
+              {SITE.supportPhone && (
+                <ContactDetail icon={Phone} label="Phone Number" value={SITE.supportPhone} />
+              )}
+              {SITE.supportEmail && (
+                <ContactDetail icon={Mail} label="Email Address" value={SITE.supportEmail} />
+              )}
+              {SITE.supportPhone && (
+                <ContactDetail icon={MessageCircle} label="WhatsApp" value={SITE.supportPhone} />
+              )}
               <ContactDetail
-                icon={MapPin}
-                label="Our Location"
-                value="Peshawar, Khyber Pakhtunkhwa, Pakistan"
+                icon={Clock}
+                label="Response Time"
+                value="We read every message and reply as soon as we can."
               />
-              <ContactDetail icon={Phone} label="Phone Number" value="0300-1234567" />
-              <ContactDetail icon={Mail} label="Email Address" value="support@smartbloodpk.com" />
-              <ContactDetail icon={MessageCircle} label="WhatsApp" value="0300-1234567" />
-              <ContactDetail icon={Clock} label="Availability" value="Mon - Sun: 24/7" />
             </div>
           </div>
 

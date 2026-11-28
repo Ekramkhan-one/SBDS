@@ -2,7 +2,8 @@
 // Shared footer for all public pages (Home, About, Contact, etc.).
 
 import { Link } from 'react-router-dom';
-import { Droplet, Phone, MapPin, Send, AtSign, Rss } from 'lucide-react';
+import { Droplet, Phone, Mail, MapPin, MessageSquare } from 'lucide-react';
+import { SITE } from '../data/siteInfo';
 
 export default function PublicFooter() {
   return (
@@ -50,14 +51,26 @@ export default function PublicFooter() {
           <p className="text-sm text-white/75 flex items-start gap-2 mb-2.5">
             <MapPin size={15} className="mt-0.5 shrink-0" /> Peshawar, Khyber Pakhtunkhwa
           </p>
+          {/* Phone and email appear only when real values are set in frontend/.env */}
+          {SITE.supportPhone && (
+            <p className="text-sm text-white/75 flex items-center gap-2 mb-2.5">
+              <Phone size={15} className="shrink-0" /> {SITE.supportPhone}
+            </p>
+          )}
+          {SITE.supportEmail && (
+            <p className="text-sm text-white/75 flex items-center gap-2 mb-2.5 break-all">
+              <Mail size={15} className="shrink-0" />
+              <a href={`mailto:${SITE.supportEmail}`} className="hover:text-white">
+                {SITE.supportEmail}
+              </a>
+            </p>
+          )}
           <p className="text-sm text-white/75 flex items-center gap-2 mb-2.5">
-            <Phone size={15} className="shrink-0" /> +92 300 1234567
+            <MessageSquare size={15} className="shrink-0" />
+            <Link to="/contact" className="hover:text-white">
+              Send us a message
+            </Link>
           </p>
-          <div className="flex gap-2 mt-4">
-            <SocialIcon icon={Send} />
-            <SocialIcon icon={AtSign} />
-            <SocialIcon icon={Rss} />
-          </div>
         </div>
       </div>
 
@@ -81,14 +94,6 @@ function FooterLinks({ title, links }) {
           </li>
         ))}
       </ul>
-    </div>
-  );
-}
-
-function SocialIcon({ icon: Icon }) {
-  return (
-    <div className="w-9 h-9 rounded-full bg-white/10 ring-1 ring-white/10 flex items-center justify-center hover:bg-brand-red hover:ring-brand-red cursor-pointer">
-      <Icon size={15} />
     </div>
   );
 }

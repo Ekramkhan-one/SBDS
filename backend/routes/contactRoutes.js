@@ -7,8 +7,9 @@ const {
   markMessageRead
 } = require('../controllers/contactController');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
+const { contactLimiter } = require('../middleware/rateLimiters');
 
-router.post('/', submitContactMessage);
+router.post('/', contactLimiter, submitContactMessage);
 router.get('/', protect, adminOnly, getContactMessages);
 router.patch('/:id/read', protect, adminOnly, markMessageRead);
 

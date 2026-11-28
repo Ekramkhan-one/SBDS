@@ -1,33 +1,64 @@
 // src/pages/CommunicationPage.jsx
 // WhatsApp Quick Contact: browse available donors and message them directly.
-// "Recent Contacts" is included as a tab per the mockup, but since contact
-// history isn't tracked anywhere in the system yet, it honestly shows an
-// empty state rather than fabricating fake recent-contact data.
+// "Recent Contacts" lists the donors this user opened a chat with. The list is
+// kept only in this browser (see utils/recentContacts.js), never on the server.
 
-import { useState, useEffect } from 'react';
-import { MessageCircle, Phone, ShieldCheck, Clock } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { MessageCircle, Phone, ShieldCheck, Clock, Trash2 } from 'lucide-react';
 import DashboardLayout from '../components/DashboardLayout';
+import Pagination from '../components/Pagination';
+import { useAuth } from '../context/AuthContext';
 import { fetchDonors } from '../api/donorApi';
 import { buildWhatsAppLink } from '../utils/whatsapp';
+import { getRecentContacts, addRecentContact, clearRecentContacts } from '../utils/recentContacts';
+
+const formatContactTime = (iso) =>
+  new Date(iso).toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
 
 export default function CommunicationPage() {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('quick'); // 'quick' | 'recent'
   const [donors, setDonors] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [recent, setRecent] = useState(() => getRecentContacts(user?._id));
+  const [pageInfo, setPageInfo] = useState({ page: 1, pages: 1, total: 0 });
+
+  const loadDonors = useCallback(async (page = 1) => {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const data = await fetchDonors({ page });
+      setDonors(data.donors);
+      setPageInfo({ page: data.page || 1, pages: data.pages || 1, total: data.total ?? data.donors.length });
+    } catch (err) {
+      console.error('Failed to load donors:', err);
+      setLoadError('Could not load donors. Please refresh the page.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    async function loadDonors() {
-      try {
-        const data = await fetchDonors();
-        setDonors(data.donors);
-      } catch (err) {
-        console.error('Failed to load donors:', err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadDonors();
-  }, []);
+    loadDonors(1);
+  }, [loadDonors]);
+
+  // Remember the donor when a chat is opened (the link itself opens WhatsApp)
+  const handleChat = (donor) => {
+    addRecentContact(user?._id, donor);
+    setRecent(getRecentContacts(user?._id));
+  };
+
+  const handleClearHistory = () => {
+    if (!window.confirm('Clear your recent contacts from this device?')) return;
+    clearRecentContacts(user?._id);
+    setRecent([]);
+  };
 
   return (
     <DashboardLayout>
@@ -57,7 +88,7 @@ export default function CommunicationPage() {
                 : 'border-transparent text-gray-500 hover:text-gray-700'
             }`}
           >
-            Recent Contacts
+            Recent Contacts{recent.length > 0 ? ` (${recent.length})` : ''}
           </button>
         </div>
 
@@ -65,58 +96,60 @@ export default function CommunicationPage() {
           {activeTab === 'quick' ? (
             loading ? (
               <p className="text-sm text-gray-400 text-center py-10">Loading donors...</p>
+            ) : loadError ? (
+              <p className="text-sm text-red-600 text-center py-10">{loadError}</p>
             ) : donors.length === 0 ? (
               <p className="text-sm text-gray-400 text-center py-10">No available donors yet.</p>
             ) : (
-              <div className="space-y-2">
-                {donors.map((donor) => (
-                  <div
-                    key={donor._id}
-                    className="flex items-center justify-between border border-gray-100 rounded-lg px-4 py-3"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-brand-maroon text-white flex items-center justify-center font-semibold text-sm">
-                        {donor.fullName.charAt(0)}
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-brand-dark flex items-center gap-1.5">
-                          {donor.fullName}
-                          {donor.isVerified && (
-                            <ShieldCheck size={13} className="text-status-available" />
-                          )}
-                        </p>
-                        <p className="text-xs text-gray-400">
-                          <span className="text-brand-red font-semibold">{donor.bloodGroup}</span> |{' '}
-                          {donor.area}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-4">
-                      <span className="text-xs text-gray-400 hidden sm:flex items-center gap-1">
-                        <Phone size={11} /> {donor.phoneNumber}
-                      </span>
-                      <a
-                        href={buildWhatsAppLink(donor.phoneNumber, donor.fullName)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1.5 bg-status-available hover:opacity-90 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition-opacity whitespace-nowrap"
-                      >
-                        <MessageCircle size={13} /> Chat on WhatsApp
-                      </a>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <>
+                <div className="space-y-2">
+                  {donors.map((donor) => (
+                    <DonorRow
+                      key={donor._id}
+                      donor={donor}
+                      verified={donor.isVerified}
+                      onChat={() => handleChat(donor)}
+                    />
+                  ))}
+                </div>
+                <Pagination
+                  page={pageInfo.page}
+                  pages={pageInfo.pages}
+                  total={pageInfo.total}
+                  disabled={loading}
+                  onPageChange={loadDonors}
+                />
+              </>
             )
-          ) : (
+          ) : recent.length === 0 ? (
             <div className="text-center py-14 text-gray-400">
               <Clock size={28} className="mx-auto mb-3 text-gray-300" />
-              <p className="text-sm">Recent contact history isn't tracked yet.</p>
-              <p className="text-xs mt-1">
-                Once you message a donor, they'll show up here in a future update.
-              </p>
+              <p className="text-sm">No recent contacts yet.</p>
+              <p className="text-xs mt-1">Donors you message will appear here.</p>
             </div>
+          ) : (
+            <>
+              <div className="space-y-2">
+                {recent.map((contact) => (
+                  <DonorRow
+                    key={contact._id}
+                    donor={contact}
+                    note={`Contacted ${formatContactTime(contact.contactedAt)}`}
+                    chatLabel="Chat again"
+                    onChat={() => handleChat(contact)}
+                  />
+                ))}
+              </div>
+              <div className="flex items-center justify-between mt-4 text-xs text-gray-400">
+                <span>Saved only on this device. Nobody else can see this list.</span>
+                <button
+                  onClick={handleClearHistory}
+                  className="flex items-center gap-1 text-gray-500 hover:text-red-600"
+                >
+                  <Trash2 size={12} /> Clear history
+                </button>
+              </div>
+            </>
           )}
         </div>
       </div>
@@ -125,5 +158,43 @@ export default function CommunicationPage() {
         Click on the WhatsApp button to start a conversation instantly.
       </div>
     </DashboardLayout>
+  );
+}
+
+// One donor in either tab: avatar, details, phone and a WhatsApp button
+function DonorRow({ donor, verified = false, note, chatLabel = 'Chat on WhatsApp', onChat }) {
+  return (
+    <div className="flex items-center justify-between border border-gray-100 rounded-lg px-4 py-3">
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-full bg-brand-maroon text-white flex items-center justify-center font-semibold text-sm">
+          {donor.fullName.charAt(0)}
+        </div>
+        <div>
+          <p className="text-sm font-medium text-brand-dark flex items-center gap-1.5">
+            {donor.fullName}
+            {verified && <ShieldCheck size={13} className="text-status-available" />}
+          </p>
+          <p className="text-xs text-gray-400">
+            <span className="text-brand-red font-semibold">{donor.bloodGroup}</span> | {donor.area}
+            {note && <span> | {note}</span>}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-4">
+        <span className="text-xs text-gray-400 hidden sm:flex items-center gap-1">
+          <Phone size={11} /> {donor.phoneNumber}
+        </span>
+        <a
+          href={buildWhatsAppLink(donor.phoneNumber, donor.fullName)}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={onChat}
+          className="flex items-center gap-1.5 bg-status-available hover:opacity-90 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition-opacity whitespace-nowrap"
+        >
+          <MessageCircle size={13} /> {chatLabel}
+        </a>
+      </div>
+    </div>
   );
 }

@@ -1,12 +1,15 @@
 // controllers/emergencyController.js
-// Public emergency request bulletin board - create, list, and close requests.
+// Emergency request board (logged-in users only) - create, list, and close requests.
 
 const EmergencyRequest = require('../models/EmergencyRequest');
 const { notifyMatchingDonors } = require('../utils/notifyDonors');
+const { expireStaleRequests } = require('../utils/expireRequests');
+const { DAY_MS } = require('../utils/eligibility');
+const { validateMobile } = require('../utils/identityRules');
 
 // @desc    Create a new emergency request
 // @route   POST /api/emergency
-// @access  Public (works whether or not the poster is logged in)
+// @access  Private (the route uses `protect`, so req.user is always set)
 const createEmergencyRequest = async (req, res) => {
   try {
     const {
@@ -28,10 +31,30 @@ const createEmergencyRequest = async (req, res) => {
       });
     }
 
+    const contactError = validateMobile(contactInfo, 'Contact number');
+    if (contactError) {
+      return res.status(400).json({ message: contactError });
+    }
+
+    // A deadline in the past would create a request that expires immediately
+    if (requiredBy) {
+      const deadline = new Date(requiredBy);
+      if (Number.isNaN(deadline.getTime())) {
+        return res.status(400).json({ message: 'Please provide a valid required-by date' });
+      }
+      if (deadline.getTime() < Date.now() - DAY_MS) {
+        return res.status(400).json({ message: 'The required-by date cannot be in the past' });
+      }
+    }
+
+    const units = unitsNeeded === undefined || unitsNeeded === '' ? 1 : Number(unitsNeeded);
+    if (!Number.isInteger(units) || units < 1 || units > 20) {
+      return res.status(400).json({ message: 'Units needed must be a whole number from 1 to 20' });
+    }
+
     const request = await EmergencyRequest.create({
-      // If the request came in with a valid auth token, req.user will exist
-      // (see routes file - this endpoint uses an OPTIONAL auth check, not `protect`)
-      postedBy: req.user ? req.user._id : null,
+      // Every request is linked to the account that posted it
+      postedBy: req.user._id,
       patientName,
       requiredBloodGroup,
       hospital,
@@ -40,7 +63,7 @@ const createEmergencyRequest = async (req, res) => {
       requiredBy: requiredBy || null,
       contactInfo,
       urgencyLevel: urgencyLevel || 'High',
-      unitsNeeded: unitsNeeded || 1,
+      unitsNeeded: units,
       additionalNotes
     });
 
@@ -66,10 +89,13 @@ const createEmergencyRequest = async (req, res) => {
 
 // @desc    Get all active emergency requests (bulletin board feed)
 // @route   GET /api/emergency?bloodGroup=O-&urgency=Critical
-// @access  Public
+// @access  Private
 const getEmergencyRequests = async (req, res) => {
   try {
     const { bloodGroup, urgency, status } = req.query;
+
+    // Close requests whose deadline has passed before listing anything
+    await expireStaleRequests();
 
     // Default to showing only Active requests so the board doesn't clutter
     // with fulfilled/expired ones unless specifically asked for

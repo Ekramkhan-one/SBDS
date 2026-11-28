@@ -56,8 +56,9 @@ const emergencyRequestSchema = new mongoose.Schema(
       default: null
     },
     requiredBy: {
-      // Optional deadline the poster needs the blood by - purely informational,
-      // does not auto-expire the request (status still controls that).
+      // Optional deadline the poster needs the blood by. Active requests are
+      // marked Expired automatically one day after this date (see
+      // utils/expireRequests.js); requests without a deadline expire after 7 days.
       type: Date,
       default: null
     },
@@ -91,6 +92,13 @@ const emergencyRequestSchema = new mongoose.Schema(
       type: String,
       enum: ['Active', 'Fulfilled', 'Expired'],
       default: 'Active'
+    },
+    // SHA-256 hash of the "manage code" given to anonymous posters so they can
+    // close their own request. Hidden from every normal query.
+    manageTokenHash: {
+      type: String,
+      select: false,
+      default: null
     }
   },
   {

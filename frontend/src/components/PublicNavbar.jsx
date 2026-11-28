@@ -15,6 +15,7 @@ import { Droplet, Menu, X } from 'lucide-react';
 
 const navLinks = [
   { label: 'Home', to: '/' },
+  { label: 'How It Works', to: '/how-it-works' },
   { label: 'About', to: '/about' },
   { label: 'Contact', to: '/contact' }
 ];

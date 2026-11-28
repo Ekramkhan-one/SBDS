@@ -1,16 +1,31 @@
-# React + Vite
+# SBDS Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React single-page application for the Smart Blood Donation System. For full setup instructions,
+see the README in the project root.
 
-Currently, two official plugins are available:
+```
+npm install
+copy .env.example .env      (macOS/Linux: cp .env.example .env)
+npm run dev                 http://localhost:5173
+npm run build               production build in dist/
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Structure
 
-## React Compiler
+```
+src/
+  api/          one small file per backend area (auth, donors, emergency, contact, notifications)
+  components/   layouts, navbars, route guards, shared cards
+  context/      AuthContext: the logged-in user, kept in localStorage
+  data/         Peshawar areas, BRT stations, hospitals, and site details (siteInfo.js)
+  pages/        one component per screen
+  utils/        WhatsApp link builder, recent-contacts history
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Notes
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+- **Route access:** only the landing pages (`/`, `/about`, `/contact`, `/how-it-works`, `/privacy-policy`, `/terms`) and `/login`, `/register`, `/forgot-password`, `/reset-password/:token` are public. Every other page is wrapped in `ProtectedRoute`, which sends visitors to the login page. The administrator pages use `AdminRoute`. The API enforces the same rule on the server, so the website is not the only line of defence.
+- **Sessions:** `src/api/axiosInstance.js` attaches the token to every request and logs the user out cleanly when the server reports the session is no longer valid.
+- **Recent contacts** are stored only in the user's own browser (`utils/recentContacts.js`) and are never sent to the server.
+- **Contact details** (support email and phone) come from `.env`; nothing is hard-coded, and lines without a value are hidden.
+- Vercel rewrites every path to `index.html` (see `vercel.json`) so that links such as `/reset-password/<token>` work after a refresh.

@@ -36,6 +36,8 @@ export default function LoginPage() {
     alert(`${provider} login is coming soon.`);
   };
 
+  
+
   return (
     <div className="relative min-h-screen flex flex-col">
       <PublicNavbar />
@@ -65,7 +67,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                placeholder="Email or CNIC"
+                placeholder="Email Address"
                 className="w-full border border-gray-300 rounded-lg pl-10 pr-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-red"
               />
             </div>
